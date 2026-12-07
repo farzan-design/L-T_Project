@@ -1,0 +1,128 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Hotel Room Reservation and Housekeeping System</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:'Liberation Sans','Noto Sans',sans-serif;background:#f3f6f3;color:#17301f}
+aside{position:fixed;left:0;top:0;bottom:0;width:230px;background:#14532d;color:#fff;padding:24px 18px}
+aside h1{font-size:21px;line-height:1.25}aside p{color:#bbf7d0;font-size:13px}
+nav a{display:block;color:#fff;text-decoration:none;padding:11px 12px;border-radius:8px;margin:6px 0;background:rgba(255,255,255,.08)}
+main{margin-left:230px;padding:26px 32px}section{display:none}section.on{display:block}
+h2{margin:0 0 6px;font-size:28px}.sub{color:#52705c;margin-bottom:18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card,.panel{background:#fff;border:1px solid #d7e4d7;border-radius:12px;padding:16px}
+.card b{font-size:30px;display:block}.card span{color:#52705c}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.badge{display:inline-block;padding:3px 9px;border-radius:20px;background:#dcfce7;color:#166534;font-size:12px;font-weight:700}
+.badge.occ{background:#fee2e2;color:#991b1b}.badge.clean{background:#fef9c3;color:#854d0e}.badge.maint{background:#e5e7eb;color:#374151}
+input,select{width:100%;padding:10px;border:1px solid #b9cdb9;border-radius:8px;margin:5px 0 12px;font-size:15px}
+button{background:#15803d;color:#fff;border:0;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer}
+label{font-weight:700;font-size:13px}table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px;border-bottom:1px solid #e2e8e2;text-align:left}th{background:#dcfce7}
+.toast{position:fixed;right:24px;bottom:24px;background:#14532d;color:#fff;padding:14px 18px;border-radius:10px;display:none;max-width:460px}
+.two{display:grid;grid-template-columns:1fr 1.4fr;gap:16px}.price{color:#15803d;font-weight:700}
+</style></head><body>
+<aside><h1>Hotel Room Reservation &amp; Housekeeping</h1><p>Reception desk demo</p><nav>
+<a href="#overview">Overview</a><a href="#rooms">Rooms</a><a href="#guests">Guests</a>
+<a href="#reservations">Reservations</a><a href="#housekeeping">Housekeeping</a></nav>
+<p>Sample data resets on reload.</p></aside>
+<main>
+<section id="overview"><h2>Dashboard</h2><div class="sub">Today at the hotel - rooms, guests and housekeeping at a glance.</div>
+<div class="cards" id="stats"></div><div class="two" style="margin-top:16px">
+<div class="panel"><h3>Housekeeping pending</h3><div id="pending"></div></div>
+<div class="panel"><h3>Recent activity</h3><div id="activity"></div></div></div></section>
+<section id="rooms"><h2>Rooms</h2><div class="sub">Search rooms and filter by type or status.</div>
+<div class="two"><div class="panel"><label>Search</label><input id="q" placeholder="Search room number or type">
+<label>Status</label><select id="status"><option>All</option><option>Available</option><option>Occupied</option><option>Cleaning</option><option>Maintenance</option></select>
+<button onclick="renderRooms()">Search</button> <button onclick="show('addroom')">Add Room</button><p id="count"></p></div>
+<div class="grid" id="roomgrid" style="grid-template-columns:1fr 1fr;margin:0"></div></div></section>
+<section id="addroom"><h2>Add Room</h2><div class="sub">Add a new room to the hotel.</div>
+<div class="panel" style="max-width:560px"><label>Room number</label><input id="rn" value="306">
+<label>Room type</label><select id="rt"><option>Single</option><option>Double</option><option selected>Deluxe</option><option>Suite</option></select>
+<label>Floor</label><input id="rf" value="3"><label>Price per night (Rs.)</label><input id="rp" value="4000">
+<button onclick="addRoom()">Save Room</button></div></section>
+<section id="guests"><h2>Guests</h2><div class="sub">Registered guests staying at the hotel.</div>
+<button onclick="show('addguest')">Add Guest</button><div class="grid" id="guestgrid"></div></section>
+<section id="addguest"><h2>Add Guest</h2><div class="sub">Register a new guest.</div>
+<div class="panel" style="max-width:560px"><label>Guest name</label><input id="gn" value="Priya Nair">
+<label>Email</label><input id="ge" value="priya.nair@example.com"><label>Phone</label><input id="gp" value="9876543210">
+<label>City</label><input id="gc" value="Bengaluru"><button onclick="addGuest()">Save Guest</button></div></section>
+<section id="reservations"><h2>Reservations</h2><div class="sub">Book a room, check guests in and out.</div>
+<div class="two"><div class="panel"><h3>New Reservation</h3><label>Guest</label><select id="bg"></select>
+<label>Room</label><select id="br"></select><label>Check-in date</label><input type="date" id="ci" value="2026-12-10">
+<label>Check-out date</label><input type="date" id="co" value="2026-12-12">
+<button onclick="book()">Book Room</button><p id="amount"></p></div>
+<div class="panel"><h3>All reservations</h3><div id="reslist"></div></div></div></section>
+<section id="housekeeping"><h2>Housekeeping</h2><div class="sub">Cleaning tasks created after check-out.</div>
+<div class="panel"><table><tr><th>Room</th><th>Task</th><th>Assigned to</th><th>Status</th><th>Action</th></tr>
+<tbody id="tasks"></tbody></table></div></section>
+</main><div class="toast" id="toast"></div>
+<script>
+let types={Single:1500,Double:2500,Deluxe:4000,Suite:7000};
+let rooms=[['101','Single',1,'Available'],['102','Single',1,'Occupied'],['103','Double',1,'Available'],
+['201','Double',2,'Cleaning'],['202','Deluxe',2,'Available'],['203','Deluxe',2,'Occupied'],
+['204','Double',2,'Available'],['301','Suite',3,'Available'],['302','Deluxe',3,'Maintenance'],
+['303','Double',3,'Occupied'],['304','Single',3,'Available'],['305','Suite',3,'Cleaning']]
+.map((r,i)=>({id:i+1,no:r[0],type:r[1],floor:r[2],status:r[3],price:types[r[1]]}));
+let guests=['Aarav Sharma','Meera Iyer','Rohan Verma','Sneha Kulkarni','Kiran Rao','Ananya Das']
+.map((n,i)=>({id:'GST-00'+(i+1),name:n,email:n.toLowerCase().replace(' ','.')+'@example.com',city:'Bengaluru'}));
+let reservations=[
+{id:1,guest:'Aarav Sharma',room:'102',ci:'2026-12-06',co:'2026-12-08',status:'Checked-in',amt:3000},
+{id:2,guest:'Meera Iyer',room:'203',ci:'2026-12-05',co:'2026-12-09',status:'Checked-in',amt:16000},
+{id:3,guest:'Rohan Verma',room:'303',ci:'2026-12-07',co:'2026-12-10',status:'Checked-in',amt:7500},
+{id:4,guest:'Sneha Kulkarni',room:'202',ci:'2026-12-10',co:'2026-12-12',status:'Confirmed',amt:8000},
+{id:5,guest:'Kiran Rao',room:'201',ci:'2026-12-04',co:'2026-12-07',status:'Checked-out',amt:7500}];
+let tasks=[{room:'201',task:'Clean room and change linen',who:'Housekeeping Team A',status:'Pending'},
+{room:'305',task:'Deep clean suite',who:'Housekeeping Team B',status:'In Progress'},
+{room:'103',task:'Room inspection',who:'Housekeeping Team A',status:'Done'}];
+let activity=['Room 303 checked in for Rohan Verma','Room 201 checked out - cleaning task created','Reservation confirmed for Sneha Kulkarni (Room 202)'];
+function show(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));location.hash=id}
+function toast(m){let t=document.getElementById('toast');t.textContent=m;t.style.display='block'}
+function badge(s){let c=s==='Occupied'?'occ':s==='Cleaning'?'clean':s==='Maintenance'?'maint':'';return `<span class="badge ${c}">${s}</span>`}
+function render(){let av=rooms.filter(r=>r.status==='Available').length,oc=rooms.filter(r=>r.status==='Occupied').length;
+let pend=tasks.filter(t=>t.status!=='Done').length;
+stats.innerHTML=[['Total rooms',rooms.length],['Available rooms',av],['Occupied rooms',oc],['Housekeeping pending',pend]]
+.map(x=>`<div class="card"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
+pending.innerHTML=tasks.filter(t=>t.status!=='Done').map(t=>`<p>Room ${t.room} - ${t.task} ${badge(t.status)}</p>`).join('');
+activityEl=document.getElementById('activity');activityEl.innerHTML=activity.map(a=>`<p>${a}</p>`).join('');
+renderRooms();renderGuests();renderRes();renderTasks();
+bg.innerHTML=guests.map(g=>`<option>${g.name}</option>`).join('');
+br.innerHTML=rooms.filter(r=>r.status==='Available').map(r=>`<option value="${r.no}">Room ${r.no} - ${r.type} (Rs.${r.price}/night)</option>`).join('');}
+function renderRooms(){let qv=(document.getElementById('q').value||'').toLowerCase(),st=document.getElementById('status').value;
+let list=rooms.filter(r=>(r.no.includes(qv)||r.type.toLowerCase().includes(qv))&&(st==='All'||r.status===st));
+count.textContent=`Showing ${list.length} of ${rooms.length} rooms`;
+roomgrid.innerHTML=list.map(r=>`<div class="card"><b style="font-size:20px">Room ${r.no}</b>${r.type} - Floor ${r.floor}<br>
+<span class="price">Rs.${r.price} / night</span><br>${badge(r.status)}</div>`).join('')||'<p>No rooms found.</p>'}
+function renderGuests(){guestgrid.innerHTML=guests.map(g=>`<div class="card"><b style="font-size:19px">${g.name}</b>${g.id}<br>${g.email}<br>${g.city}</div>`).join('')}
+function renderRes(){reslist.innerHTML=reservations.map(r=>`<p><b>${r.guest}</b> - Room ${r.room}<br>${r.ci} to ${r.co} - Rs.${r.amt} ${badge(r.status)}
+${r.status==='Checked-in'?`<button onclick="checkout(${r.id})">Check Out</button>`:''}
+${r.status==='Confirmed'?`<button onclick="checkin(${r.id})">Check In</button>`:''}</p>`).join('')}
+function renderTasks(){tasksEl=document.getElementById('tasks');tasksEl.innerHTML=tasks.map((t,i)=>`<tr><td>${t.room}</td><td>${t.task}</td><td>${t.who}</td><td>${badge(t.status)}</td>
+<td>${t.status!=='Done'?`<button onclick="doneTask(${i})">Mark Done</button>`:''}</td></tr>`).join('')}
+function addRoom(){if(!rn.value||!rp.value)return toast('Please fill all fields.');
+rooms.push({id:rooms.length+1,no:rn.value,type:rt.value,floor:rf.value,status:'Available',price:+rp.value});
+activity.unshift(`Room ${rn.value} added`);render();show('rooms');toast(`Room ${rn.value} added successfully`)}
+function addGuest(){if(!gn.value||!ge.value)return toast('Please fill all fields.');
+guests.push({id:'GST-00'+(guests.length+1),name:gn.value,email:ge.value,city:gc.value});
+render();show('guests');toast(`Guest ${gn.value} added successfully`)}
+function book(){let room=rooms.find(r=>r.no===br.value);let nights=(new Date(co.value)-new Date(ci.value))/86400000;
+if(!room||room.status!=='Available')return toast('Room is not available for booking.');
+if(nights<=0)return toast('Check-out date must be after check-in date.');
+let amt=nights*room.price;reservations.push({id:reservations.length+1,guest:bg.value,room:room.no,ci:ci.value,co:co.value,status:'Confirmed',amt});
+activity.unshift(`Reservation confirmed for ${bg.value} (Room ${room.no})`);render();show('reservations');
+toast(`Room ${room.no} booked for ${bg.value} - ${nights} nights, total Rs.${amt}`)}
+function checkin(id){let r=reservations.find(x=>x.id===id);let room=rooms.find(x=>x.no===r.room);
+if(room.status!=='Available')return toast('Room is not ready for check-in.');
+r.status='Checked-in';room.status='Occupied';render();toast(`${r.guest} checked in to Room ${r.room}`)}
+function checkout(id){let r=reservations.find(x=>x.id===id);let room=rooms.find(x=>x.no===r.room);
+r.status='Checked-out';room.status='Cleaning';
+tasks.unshift({room:r.room,task:'Clean room and change linen',who:'Housekeeping Team A',status:'Pending'});
+activity.unshift(`Room ${r.room} checked out - cleaning task created`);render();show('housekeeping');
+toast(`${r.guest} checked out of Room ${r.room} - housekeeping task created`)}
+function doneTask(i){tasks[i].status='Done';let room=rooms.find(r=>r.no===tasks[i].room);
+if(room&&room.status==='Cleaning')room.status='Available';render();toast(`Room ${tasks[i].room} is clean and available`)}
+let view=new URLSearchParams(location.search).get('view')||'overview';
+if(view==='rooms-search'){show('rooms');document.getElementById('q').value='Deluxe';}
+else if(view==='booked'){show('reservations');bg.value='Aarav Sharma';}
+else if(view==='checkout'){show('housekeeping');}
+else show(view);
+render();
+if(view==='rooms-search')renderRooms();
+if(view==='booked'){book();}
+if(view==='checkout'){checkout(2);}
+</script></body></html>
